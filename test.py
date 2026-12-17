@@ -86,6 +86,16 @@ def run():
         assert "department director" in answer
         assert answer == page.inner_text("mark")
         assert "Line 5" in page.inner_text("#cite")
+        page.click("#compare")
+        assert page.locator("#panels .focus").count() == 2
+        assert page.locator("#panels .focus p").first.inner_text() == answer
+        assert "attach the director" in page.locator("#panels .focus p").last.inner_text()
+        assert page.locator("#panels .passage").count() > 2
+        page.uncheck("#context")
+        assert page.locator("#panels .passage").count() == 2
+        page.locator("#panels .cite").last.click()
+        assert "Booking Checklist" == page.inner_text("#page h2")
+        page.click("#prev")
         page.click("#next")
         assert "Booking Checklist" == page.inner_text("#page h2")
         page.click("#prev")
@@ -98,7 +108,14 @@ def run():
         assert "signed expense declaration" in page.inner_text("#answer")
         page.get_by_text("Home office", exact=True).click()
         assert "$450" in page.inner_text("#answer")
+        ask("approval")
+        page.click("#compare")
+        page.locator("#panels select").last.select_option("3")
+        assert page.locator("#panels select").first.locator('option[value="3"]').is_disabled()
+        assert page.locator("#panels .focus p").last.inner_text() == page.evaluate("hits[3].text")
+        page.click("#closeCompare")
         ask("zzzzzzzzz")
+        assert not page.is_visible("#compare")
         assert page.is_disabled("#save") and not page.locator("mark").count()
 
         assert "eight hours" in ask("What flights qualify for business class?")
@@ -140,6 +157,7 @@ def run():
             fixture("Warehouse.md", ("# Dock\r\n\r\n"+text).encode()),
             fixture("Loading.txt", b"Return loaders to bay 8."),
         ])
+        page.wait_for_function("document.querySelector('#filelabel').textContent==='(8)'")
         assert ask("forklift") == text
         assert not page.locator("img").count()
         assert "Line 3" in page.inner_text("#cite")
@@ -174,6 +192,15 @@ def run():
         page.click("#cite")
         assert page.locator("mark").bounding_box()["y"] < 844
         page.click("#jump")
+        page.click("#compare")
+        assert not page.is_checked("#context")
+        assert page.evaluate("document.querySelector('#comparison').scrollWidth <= document.querySelector('#comparison').clientWidth")
+        page.click("#savePair")
+        assert page.inner_text("#bookCount") == "2"
+        page.click("#savePair")
+        assert page.locator("#clippings article").count() == 2
+        page.click("#closeBook")
+        page.reload()
         page.click("#clip")
         page.click("#openBook")
         assert page.is_visible("#downloadBook")

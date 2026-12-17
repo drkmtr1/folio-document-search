@@ -815,6 +815,121 @@
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
       }
+      #compare {
+        color: var(--iris);
+        background: var(--lav);
+        padding: 8px 13px;
+        font-size: 14px;
+        border-radius: 8px;
+      }
+      #compare:hover {
+        background: #e4d9f7;
+      }
+      #comparison {
+        width: min(1050px, 95vw);
+        padding: 32px;
+      }
+      #comparison .row {
+        flex-wrap: wrap;
+      }
+      #compareQuery {
+        margin: 12px 0 24px;
+        color: var(--quiet);
+        overflow-wrap: anywhere;
+      }
+      #panels {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+      #panels article {
+        background: #fffefa;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        padding: 20px;
+        overflow-wrap: anywhere;
+      }
+      #panels select {
+        width: 100%;
+        min-width: 0;
+        background: var(--lav);
+        color: #54358c;
+        padding: 9px;
+        font: 600 15px var(--sans);
+        border: 1px solid #dacdef;
+        border-radius: 8px;
+      }
+      #panels .passage {
+        margin: 22px 0;
+        line-height: 1.5;
+      }
+      #panels .passage strong {
+        font: bold 12px monospace;
+        letter-spacing: 0.06em;
+        color: var(--quiet);
+        display: block;
+        text-transform: uppercase;
+      }
+      #panels .passage p {
+        margin: 6px 0 0;
+        font: 17px/1.4 var(--serif);
+        white-space: pre-wrap;
+      }
+      #panels .focus {
+        border-left: 3px solid var(--iris);
+        padding-left: 14px;
+      }
+      #panels .focus p {
+        font-size: 22px;
+        color: var(--ink);
+      }
+      #panels .focus strong {
+        color: var(--iris);
+      }
+      #compareFooter {
+        margin-top: 22px;
+      }
+      #compareFooter label {
+        cursor: pointer;
+        font-size: 15px;
+      }
+      #context {
+        accent-color: var(--iris);
+        width: 17px;
+        height: 17px;
+        margin: 0;
+      }
+      @media (max-width: 700px) {
+        #comparison {
+          padding: 18px;
+        }
+        #comparison h2 {
+          font-size: 27px;
+        }
+        #panels {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        #panels article {
+          padding: 14px;
+        }
+        #panels .passage {
+          margin: 14px 0;
+        }
+        #panels .focus p {
+          font-size: 19px;
+        }
+        #compare {
+          font-size: 13px;
+          padding: 7px;
+          gap: 6px;
+        }
+        #compare svg {
+          display: none;
+        }
+        #other .row {
+          flex-wrap: wrap;
+        }
+      }
     </style>
   </head>
   <body>
@@ -868,7 +983,12 @@
           <button class="cite" id="cite"></button>
           <div id="matching"></div>
         </section>
-        <div id="other"><h2 class="kicker">Related passages</h2><div id="hits"></div></div>
+        <div id="other"
+          ><div class="row"
+            ><h2 class="kicker">Related passages</h2
+            ><button id="compare"><i data-icon="split"></i>Compare sources</button></div
+          ><div id="hits"></div
+        ></div>
       </section>
       <aside id="reader" aria-label="Source reader">
         <div class="tools">
@@ -909,6 +1029,18 @@
         ><button id="clear" class="small">Clear imports</button></div
       >
     </dialog>
+    <dialog id="comparison" aria-labelledby="compareTitle">
+      <div class="row"
+        ><h2 id="compareTitle">Compare sources</h2
+        ><button aria-label="Close comparison" class="icon" id="closeCompare"><i data-icon="x"></i></button
+      ></div>
+      <div id="compareQuery"></div>
+      <div id="panels"></div>
+      <div class="row" id="compareFooter"
+        ><label class="align"><input type="checkbox" id="context" checked />Include nearby passages</label
+        ><button class="solid" id="savePair"></button
+      ></div>
+    </dialog>
     <dialog id="notebook">
       <div class="row"
         ><h2>Notebook</h2
@@ -922,6 +1054,7 @@
       "use strict";
       const $ = (id) => document.getElementById(id);
       const paths = {
+        split: "M3 4h18v16H3zM12 4v16M6 8h3M6 12h3M15 8h3M15 12h3",
         bookmark: "M6 3h12v18l-6-4-6 4z",
         lock: "M5 10h14v10H5zM8 10V7a4 4 0 018 0v3M12 14v2",
         books: "M4 4v16M8 4v16M12 6v14M16 4l4 16",
@@ -1235,6 +1368,11 @@ Include speaker travel in the event budget. The events coordinator handles speak
         $("save").disabled = !hits.length;
         $("cite").hidden = !hits.length;
         $("other").hidden = hits.length < 2;
+        $("compare").textContent = hits.some((p) => p.doc !== hits[0].doc)
+          ? "Compare sources"
+          : "Compare passages";
+        $("compare").prepend(icon("split"));
+        $("compare").disabled = false;
         $("hits").replaceChildren();
         $("label").textContent = hits.length
           ? pinned
@@ -1279,6 +1417,83 @@ Include speaker travel in the event budget. The events coordinator handles speak
         });
         go(0, false);
       }
+      // Compare distinct ranked passages. The nearby text remains outside
+      // the selection, even when another adjacent line is also a match.
+      let pair = [];
+      function renderComparison() {
+        const panels = $("panels");
+        panels.replaceChildren();
+        pair.forEach((p, slot) => {
+          const panel = element("article"),
+            select = element("select");
+          select.setAttribute("aria-label", slot ? "Second citation" : "First citation");
+          hits.forEach((part, i) => {
+            const option = new Option(i + 1 + " · " + reference(part), String(i));
+            option.disabled = part === pair[1 - slot];
+            select.add(option);
+          });
+          select.value = String(hits.indexOf(p));
+          select.onchange = () => {
+            pair[slot] = hits[Number(select.value)];
+            renderComparison();
+            $("panels").querySelectorAll("select")[slot].focus();
+          };
+          panel.append(select);
+          const source = p.doc.parts,
+            idx = source.indexOf(p);
+          for (const j of [idx - 1, idx, idx + 1]) {
+            const part = source[j];
+            if (!part || (j !== idx && !$("context").checked)) continue;
+            const section = element("section", "", j === idx ? "passage focus" : "passage");
+            section.append(
+              element("strong", "Line " + part.line + (j === idx ? " · Match" : " · Context")),
+              element("p", part.text),
+            );
+            panel.append(section);
+          }
+          const jump = element("button", "", "cite");
+          jump.append(icon("book"), element("span", "Open " + p.doc.title), icon("link"));
+          jump.onclick = () => {
+            $("comparison").close();
+            go(hits.indexOf(p));
+            $("page").focus({ preventScroll: true });
+          };
+          panel.append(jump);
+          panels.append(panel);
+        });
+        const saved = pair.every((p) => notebook.has(p));
+        $("savePair").replaceChildren(
+          icon("bookmark"),
+          element("span", saved ? "Open notebook" : "Save both matches"),
+        );
+      }
+      $("compare").onclick = () => {
+        const first = selectedPassage || hits[0];
+        const second = hits.find((p) => p.doc !== first.doc) || hits.find((p) => p !== first);
+        pair = [first, second];
+        $("compareQuery").textContent = lastQuery;
+        $("context").checked = window.innerWidth > 700;
+        renderComparison();
+        $("comparison").showModal();
+        $("comparison").scrollTop = 0;
+      };
+      $("context").onchange = renderComparison;
+      $("savePair").onclick = () => {
+        if (pair.every((p) => notebook.has(p))) {
+          $("comparison").close();
+          $("openBook").click();
+          return;
+        }
+        for (const p of pair) if (!notebook.has(p)) notebook.set(p, lastQuery);
+        updateNotebook();
+        renderComparison();
+      };
+      $("closeCompare").onclick = () => $("comparison").close();
+      $("comparison").onclose = () => {
+        pair = [];
+        $("panels").replaceChildren();
+        $("compareQuery").textContent = "";
+      };
       function switchTo(value) {
         scope = value;
         $("filelabel").textContent = "(" + docs.length + ")";
@@ -1395,6 +1610,7 @@ Include speaker travel in the event budget. The events coordinator handles speak
       $("question").oninput = () => {
         const changed = $("question").value.trim() !== lastQuery;
         $("save").disabled = !hits.length || changed;
+        $("compare").disabled = changed;
         if (changed) {
           $("matching").textContent = "Showing previous results. Press Enter to run your new search.";
           $("matching").classList.add("warn");
@@ -1484,6 +1700,13 @@ Include speaker travel in the event budget. The events coordinator handles speak
       $("openBook").onclick = () => {
         renderBook();
         $("notebook").showModal();
+      };
+      $("notebook").onclose = () => {
+        $("clippings").replaceChildren();
+      };
+      $("dialog").onclose = () => {
+        $("docs").replaceChildren();
+        $("collection").replaceChildren();
       };
       $("closeBook").onclick = () => $("notebook").close();
       $("downloadBook").onclick = () => {
