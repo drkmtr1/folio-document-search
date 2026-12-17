@@ -118,6 +118,27 @@ def run():
         assert not page.is_visible("#compare")
         assert page.is_disabled("#save") and not page.locator("mark").count()
 
+        # Recovery stays separate from ranking, and never silently changes the query.
+        ask("travel insurance")
+        assert not page.is_visible("#clip") and page.is_disabled("#save")
+        assert "Leaves out · insurance" in page.inner_text("#recovery")
+        page.locator("#recovery button").first.click()
+        assert page.input_value("#question") == "travel"
+        assert "Original question — travel insurance" in page.inner_text("#recovery")
+        page.click("#recovery button")
+        assert page.input_value("#question") == "travel insurance"
+        assert page.is_disabled("#save")
+        ask("corporate card cap")
+        assert "cap → limit" in page.inner_text("#recovery")
+        page.locator("#recovery button").first.click()
+        assert "$3,000" in page.inner_text("#answer")
+        ask('“home office” allowannce')
+        assert page.locator("#recovery button").first.inner_text() == '"home office" allowance'
+        page.locator("#recovery button").first.click()
+        assert "$450" in page.inner_text("#answer")
+        for query in ('"dental allowance" office', "travel not covered", "travel over $7,800"):
+            ask(query)
+            assert not page.is_visible("#recovery")
         assert "eight hours" in ask("What flights qualify for business class?")
         assert "$3,000" in ask("corporate card limit")
         assert "thresholds" in ask("Who approves $2,700 travel?")
@@ -158,6 +179,9 @@ def run():
             fixture("Loading.txt", b"Return loaders to bay 8."),
         ])
         page.wait_for_function("document.querySelector('#filelabel').textContent==='(8)'")
+        ask("forklift insurance")
+        assert "Leaves out · insurance" in page.inner_text("#recovery")
+        assert "Corporate Cards" not in page.inner_text("#recovery")
         assert ask("forklift") == text
         assert not page.locator("img").count()
         assert "Line 3" in page.inner_text("#cite")

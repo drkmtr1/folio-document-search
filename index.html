@@ -930,6 +930,45 @@
           flex-wrap: wrap;
         }
       }
+      #recovery:empty {
+        display: none;
+      }
+      #recovery {
+        padding: 18px;
+        background: #f1edf7;
+        border-radius: 12px;
+        margin: 20px 0;
+        font-size: 15px;
+        overflow-wrap: anywhere;
+        color: #4f425b;
+      }
+      #recovery h3 {
+        font: normal 23px var(--serif);
+        margin-bottom: 8px;
+      }
+      #recovery button {
+        display: flex;
+        justify-content: space-between;
+        background: white;
+        border: 1px solid #d9ccea;
+        border-radius: 8px;
+        width: 100%;
+        padding: 10px 12px;
+        margin-top: 12px;
+        overflow-wrap: anywhere;
+        color: #57338f;
+      }
+      #recovery button:hover {
+        border-color: var(--iris);
+      }
+      #recovery small {
+        display: block;
+        margin: 5px 0;
+        color: var(--quiet);
+      }
+      #recovery button span {
+        min-width: 0;
+      }
     </style>
   </head>
   <body>
@@ -981,7 +1020,7 @@
         <section aria-live="polite" aria-atomic="true">
           <p id="answer"></p>
           <button class="cite" id="cite"></button>
-          <div id="matching"></div>
+          <div id="matching"></div><div id="recovery"></div>
         </section>
         <div id="other"
           ><div class="row"
@@ -1269,6 +1308,126 @@ Include speaker travel in the event budget. The events coordinator handles speak
         const terms = [...new Set(tokens(rest))];
         return { terms, phrases, invalid: rest.includes('"') || phrases.includes("") };
       }
+      // Alternate searches require an explicit click. Protect literal phrases,
+      // number constraints and negation from being dropped or silently edited.
+      const alternatives = new Map([
+        ["supervisor", "manager"],
+        ["airfare", "flight"],
+        ["airline", "flight"],
+        ["permission", "approval"],
+        ["authorization", "approval"],
+        ["authorise", "approval"],
+        ["accommodation", "hotel"],
+        ["accommodations", "hotel"],
+        ["cap", "limit"],
+        ["ceiling", "limit"],
+        ["proof", "receipt"],
+        ["spending", "spend"],
+        ["conference", "event"],
+        ["meetings", "event"],
+        ["caterer", "catering"],
+        ["lodging", "hotel"],
+        ["gear", "equipment"],
+      ]);
+      function oneEdit(word, other) {
+        if (Math.abs(word.length - other.length) > 1 || word === other) return false;
+        if (word.length > other.length) return oneEdit(other, word);
+        let i = 0;
+        while (i < word.length && word[i] === other[i]) i++;
+        if (word.length !== other.length) return word.slice(i) === other.slice(i + 1);
+        return (
+          word.slice(i + 1) === other.slice(i + 1) ||
+          (word[i] === other[i + 1] && word[i + 1] === other[i] && word.slice(i + 2) === other.slice(i + 2))
+        );
+      }
+      function recovery(query) {
+        const box = $("recovery"),
+          { terms, phrases, invalid } = parse(query);
+        if (
+          invalid ||
+          !terms.length ||
+          terms.length > 16 ||
+          terms.some((t) => ["never", "not", "no", "without", "except"].includes(t))
+        )
+          return;
+        const parts = pool().flatMap((d) => d.parts);
+        const candidates = parts.filter((p) => phrases.every((f) => p.text.toLowerCase().includes(f)));
+        if (!candidates.length) return;
+        const vocab = new Set(candidates.flatMap((p) => p.words));
+        const protectedWord = (t) =>
+          /\d/u.test(t) ||
+          [
+            "never",
+            "not",
+            "no",
+            "without",
+            "except",
+            "over",
+            "under",
+            "below",
+            "less",
+            "before",
+            "after",
+          ].includes(t);
+        const quoted = phrases.map((f) => '"' + f + '"');
+        const unavailable = terms.filter((t) => !vocab.has(t));
+        const options = new Map();
+        function offer(words, label) {
+          const q = [...quoted, ...words].join(" ");
+          if (q.length > 300 || options.has(q) || !q || !words.length || !rank(q).length) return;
+          options.set(q, label);
+        }
+        if (unavailable.length > 0 && unavailable.length <= 4) {
+          const replacements = unavailable.map((t) => {
+            if (protectedWord(t)) return null;
+            const alt = alternatives.get(t);
+            if (alt && vocab.has(alt)) return alt;
+            if (t.length < 4 || t.length > 32) return null;
+            const matches = [...vocab].filter((w) => !protectedWord(w) && oneEdit(t, w));
+            return matches.length === 1 ? matches[0] : null;
+          });
+          if (replacements.every(Boolean)) {
+            const subs = new Map(unavailable.map((w, i) => [w, replacements[i]]));
+            offer(
+              terms.map((w) => subs.get(w) || w),
+              "Alternate wording · " + [...subs].map(([a, b]) => a + " → " + b).join(", "),
+            );
+          }
+        }
+        const sets = new Map();
+        for (const p of candidates) {
+          const words = terms.filter((t) => p.words.includes(t));
+          if (!words.length || terms.some((t) => protectedWord(t) && !words.includes(t))) continue;
+          const key = words.join(" ");
+          if (!sets.has(key)) sets.set(key, words);
+        }
+        for (const words of [...sets.values()].sort((a, b) => b.length - a.length)) {
+          if (options.size === 3) break;
+          offer(words, "Leaves out · " + terms.filter((t) => !words.includes(t)).join(", "));
+        }
+        if (!options.size) return;
+        box.append(
+          element("h3", "Try a different search"),
+          element("p", "These searches change the original question. Choose one to see matching text."),
+        );
+        for (const [q, label] of options) {
+          const button = element("button");
+          button.append(element("span", q), icon("arrow"));
+          button.onclick = () => {
+            search(q);
+            const restore = element("button");
+            restore.append(element("span", "Restore original search"), icon("left"));
+            restore.onclick = () => search(query);
+            box.append(
+              element("strong", "Revised search"),
+              element("p", "Original question — " + query),
+              element("small", label),
+              restore,
+            );
+          };
+          box.append(button, element("small", label));
+        }
+      }
       function rank(query) {
         const { terms, phrases, invalid } = parse(query);
         if (invalid || (!terms.length && !phrases.length)) return [];
@@ -1350,6 +1509,7 @@ Include speaker travel in the event budget. The events coordinator handles speak
         if (jump && window.innerWidth <= 825) $("reader").scrollIntoView();
       }
       function search(query, pinned = null) {
+        $("recovery").replaceChildren();
         lastQuery = query.trim();
         $("question").value = lastQuery;
         hits = rank(lastQuery);
@@ -1392,6 +1552,7 @@ Include speaker travel in the event budget. The events coordinator handles speak
                   : "No passage contains every search term. Try fewer words or choose another collection."
             : "Enter a question to find an exact passage in your documents.";
           if (lastQuery) {
+            recovery(lastQuery);
             selectedPassage = undefined;
             updateNotebook();
             $("prev").disabled = $("next").disabled = true;
@@ -1612,6 +1773,7 @@ Include speaker travel in the event budget. The events coordinator handles speak
         $("save").disabled = !hits.length || changed;
         $("compare").disabled = changed;
         if (changed) {
+          $("recovery").replaceChildren();
           $("matching").textContent = "Showing previous results. Press Enter to run your new search.";
           $("matching").classList.add("warn");
         } else search(lastQuery);
