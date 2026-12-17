@@ -664,6 +664,157 @@
           padding: 20px;
         }
       }
+      #clip {
+        font-size: 14px;
+        color: var(--iris);
+        margin-right: 6px;
+        border: 1px solid #d5c9e9;
+        border-radius: 20px;
+        padding: 6px 11px;
+      }
+      #clip[aria-pressed="true"] {
+        background: #dfd3f6;
+      }
+      #clip svg {
+        width: 15px;
+      }
+      #clip:hover {
+        background: white;
+      }
+      #bookCount {
+        color: var(--iris);
+        font-variant-numeric: tabular-nums;
+      }
+      #notebook {
+        width: min(720px, 94vw);
+      }
+      #clippings article {
+        padding: 20px 0;
+        border-bottom: 1px solid var(--rule);
+        overflow-wrap: anywhere;
+      }
+      #clippings article p {
+        color: var(--ink);
+        font: 21px/1.4 var(--serif);
+        white-space: pre-wrap;
+      }
+      #clippings article .small {
+        flex: none;
+      }
+      #clippings .row {
+        align-items: flex-start;
+      }
+      #downloadBook {
+        margin-top: 18px;
+      }
+      #matching {
+        font-size: 13px;
+        color: var(--quiet);
+        margin-top: 14px;
+        line-height: 1.6;
+      }
+      #matching:empty {
+        display: none;
+      }
+      #matching.warn {
+        color: #80551d;
+      }
+      @media (max-width: 1060px) {
+        .tools .kicker svg {
+          display: none;
+        }
+        #clip {
+          font-size: 13px;
+          padding: 5px 8px;
+          gap: 4px;
+          margin-right: 2px;
+        }
+        .tools .kicker {
+          font-size: 11px;
+          letter-spacing: 0.04em;
+        }
+      }
+      @media (max-width: 610px) {
+        nav {
+          gap: 12px;
+          font-size: 14px;
+        }
+        #bookLabel {
+          display: none;
+        }
+        #openBook {
+          gap: 4px;
+        }
+        #openBook svg {
+          color: var(--iris);
+        }
+        #filelabel {
+          display: none;
+        }
+      }
+      @media (max-width: 430px) {
+        .tools .kicker {
+          font-size: 10px;
+        }
+        #clip svg {
+          display: none;
+        }
+        .tools {
+          gap: 4px;
+        }
+        #counter {
+          font-size: 12px;
+          margin-right: 1px;
+        }
+        .tools .icon {
+          width: 29px;
+          height: 29px;
+        }
+        nav #library svg {
+          display: none;
+        }
+        nav .outline {
+          gap: 3px;
+          padding-inline: 7px;
+        }
+        nav {
+          gap: 9px;
+        }
+      }
+      @media (max-width: 365px) {
+        #reader {
+          padding-inline: 9px;
+        }
+        .tools .kicker {
+          letter-spacing: 0;
+          font-size: 9px;
+        }
+        .tools {
+          gap: 3px;
+        }
+        .tools .icon {
+          width: 26px;
+          height: 26px;
+        }
+        #clip {
+          padding-inline: 6px;
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 365px) {
+        input[type="search"] {
+          font-size: 14px;
+        }
+        input[type="search"]::-webkit-search-cancel-button {
+          display: none;
+        }
+      }
+      @media (max-width: 500px) {
+        .examples {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
     </style>
   </head>
   <body>
@@ -678,6 +829,10 @@
           >Folio</div
         >
         <span class="local align"><i data-icon="lock"></i> On device</span>
+        <button id="openBook" aria-label="Open notebook" title="Open notebook"
+          ><i data-icon="bookmark"></i><span id="bookLabel">Notebook</span
+          ><span id="bookCount">0</span></button
+        >
         <button id="library"><i data-icon="books"></i>Library<span id="filelabel"></span></button>
         <button class="outline" id="import"><i data-icon="plus"></i>Import</button>
         <input type="file" id="files" multiple accept=".md,.txt" hidden /> </nav
@@ -711,13 +866,16 @@
         <section aria-live="polite" aria-atomic="true">
           <p id="answer"></p>
           <button class="cite" id="cite"></button>
+          <div id="matching"></div>
         </section>
         <div id="other"><h2 class="kicker">Related passages</h2><div id="hits"></div></div>
       </section>
       <aside id="reader" aria-label="Source reader">
         <div class="tools">
           <span class="kicker align"><i data-icon="book"></i>Source reader</span>
-          <span id="counter"></span>
+          <button id="clip" aria-label="Save highlighted passage" hidden
+            ><i data-icon="bookmark"></i><span id="clipLabel">Save</span></button
+          ><span id="counter"></span>
           <button class="icon" aria-label="Previous match" title="Previous match" id="prev"
             ><i data-icon="left"></i
           ></button>
@@ -751,10 +909,20 @@
         ><button id="clear" class="small">Clear imports</button></div
       >
     </dialog>
+    <dialog id="notebook">
+      <div class="row"
+        ><h2>Notebook</h2
+        ><button id="closeBook" class="icon" aria-label="Close notebook"><i data-icon="x"></i></button
+      ></div>
+      <p id="instructions"></p>
+      <div id="clippings"></div>
+      <button class="solid" id="downloadBook"><i data-icon="download"></i>Export notebook</button>
+    </dialog>
     <script>
       "use strict";
       const $ = (id) => document.getElementById(id);
       const paths = {
+        bookmark: "M6 3h12v18l-6-4-6 4z",
         lock: "M5 10h14v10H5zM8 10V7a4 4 0 018 0v3M12 14v2",
         books: "M4 4v16M8 4v16M12 6v14M16 4l4 16",
         plus: "M12 4v16M4 12h16",
@@ -858,7 +1026,7 @@ Include speaker travel in the event budget. The events coordinator handles speak
         ],
       ];
       const stop = new Set(
-        "a an and are as at be by can could do does for from how i if in is it my of on or our should the this to we what when where which who will with would you your".split(
+        "a an and are as at be by can could do does for from how i if in is it my of on or our should the this to we what when where which who will with would you your get getting please tell me".split(
           " ",
         ),
       );
@@ -878,6 +1046,22 @@ Include speaker travel in the event budget. The events coordinator handles speak
         "flight flights",
         "order orders",
         "over above exceeding",
+        "refund refunds refunded",
+        "ticket tickets",
+        "request requests requesting",
+        "payment payments",
+        "subscription subscriptions",
+        "meal meals",
+        "item items",
+        "deposit deposits",
+        "renewal renewals",
+        "hotel hotels",
+        "purchase purchases",
+        "charge charges",
+        "day days",
+        "guest guests",
+        "speaker speakers",
+        "eligible qualify qualifies permitted allowed",
       ]) {
         const words = group.split(" ");
         for (const word of words) roots.set(word, words[0]);
@@ -895,12 +1079,13 @@ Include speaker travel in the event budget. The events coordinator handles speak
       let serial = 0;
       function documentOf(title, category, body, size = 0) {
         const doc = { id: String(++serial), title, category, size, sections: [], parts: [] };
-        let heading = "";
+        let context = new Set(tokens(title));
         body.split(/\r\n?|\n/).forEach((line, n) => {
           if (!line.trim()) return;
           const head = line.match(/^#{1,6}\s+(.+)/);
           if (head) {
-            heading = head[1];
+            const heading = head[1];
+            context = new Set(tokens(title + " " + heading));
             doc.sections.push({ heading });
             return;
           }
@@ -918,10 +1103,8 @@ Include speaker travel in the event budget. The events coordinator handles speak
               doc,
               text,
               line: n + 1,
-              index: doc.parts.length,
-              heading,
               words: tokens(text),
-              context: new Set(tokens(title + " " + heading)),
+              context,
             };
             doc.parts.push(part);
             doc.sections.push(part);
@@ -935,35 +1118,55 @@ Include speaker travel in the event budget. The events coordinator handles speak
         hits = [],
         index = 0,
         lastQuery = "",
-        active;
+        selectedPassage;
       function pool() {
         return docs.filter((d) =>
           scope === "sample" ? !d.size : scope === "user" ? d.size : d.id === scope,
         );
       }
+      // Match every quoted phrase literally, then require all remaining
+      // content words to occur in the same body passage. Never fill gaps
+      // from the title alone. Ranking only orders already eligible excerpts.
+      function parse(query) {
+        const phrases = [];
+        const rest = query.replace(/[“”]/g, '"').replace(/"([^"]*)"/g, (_, raw) => {
+          phrases.push(raw.trim().toLowerCase());
+          return " ";
+        });
+        const terms = [...new Set(tokens(rest))];
+        return { terms, phrases, invalid: rest.includes('"') || phrases.includes("") };
+      }
       function rank(query) {
-        const terms = [...new Set(tokens(query))],
-          parts = pool().flatMap((d) => d.parts);
-        if (!terms.length) return [];
-        const avg = parts.reduce((a, p) => a + p.words.length, 0) / parts.length;
+        const { terms, phrases, invalid } = parse(query);
+        if (invalid || (!terms.length && !phrases.length)) return [];
+        const parts = pool().flatMap((d) => d.parts);
+        const avg = parts.reduce((a, p) => a + p.words.length, 0) / parts.length || 1;
         const weights = terms.map((t) =>
           Math.log(1 + (parts.length + 0.5) / (1 + parts.filter((p) => p.words.includes(t)).length)),
         );
         return parts
+          .filter(
+            (p) =>
+              phrases.every((f) => p.text.toLowerCase().includes(f)) &&
+              terms.every((t) => p.words.includes(t)),
+          )
           .map((p) => {
-            let score = 0,
-              matches = 0;
+            let score = 0;
             terms.forEach((t, i) => {
               const freq = p.words.filter((w) => w === t).length;
-              if (freq) {
-                matches++;
-                score += (weights[i] * freq * 2.2) / (freq + 1.2 * (0.25 + (0.75 * p.words.length) / avg));
-              }
+              score += (weights[i] * freq * 2.2) / (freq + 1.2 * (0.25 + (0.75 * p.words.length) / avg));
               if (p.context.has(t)) score += 0.15 * weights[i];
             });
-            return { p, score: score * (matches / terms.length), matches };
+            // Prefer a contiguous multiword expression over the same
+            // terms distributed across unrelated parts of the passage.
+            if (
+              terms.length > 1 &&
+              p.words.some((w, i) => w === terms[0] && terms.every((term, j) => p.words[i + j] === term))
+            ) {
+              score *= 1.4;
+            }
+            return { p, score };
           })
-          .filter((x) => x.matches)
           .sort((a, b) => b.score - a.score)
           .slice(0, 5)
           .map((x) => x.p);
@@ -972,7 +1175,8 @@ Include speaker travel in the event budget. The events coordinator handles speak
         return p.doc.title + " · Line " + p.line;
       }
       function showDoc(doc, selected) {
-        active = doc;
+        selectedPassage = selected;
+        updateNotebook();
         const page = $("page"),
           head = element("div", "", "page-head");
         head.append(
@@ -1012,24 +1216,55 @@ Include speaker travel in the event budget. The events coordinator handles speak
         showDoc(hits[i].doc, hits[i]);
         if (jump && window.innerWidth <= 825) $("reader").scrollIntoView();
       }
-      function search(query) {
+      function search(query, pinned = null) {
         lastQuery = query.trim();
         $("question").value = lastQuery;
         hits = rank(lastQuery);
+        if (pinned) hits = [pinned, ...hits.filter((p) => p !== pinned)].slice(0, 5);
+        const { terms, phrases, invalid } = parse(lastQuery);
+        $("matching").classList.remove("warn");
+        $("matching").textContent = !hits.length
+          ? ""
+          : (terms.length ? terms.length + (terms.length === 1 ? " term" : " terms") : "") +
+            (phrases.length
+              ? (terms.length ? " + " : "") +
+                phrases.length +
+                (phrases.length === 1 ? " exact phrase" : " exact phrases")
+              : "") +
+            " matched · Check the source for exceptions.";
         $("save").disabled = !hits.length;
         $("cite").hidden = !hits.length;
         $("other").hidden = hits.length < 2;
         $("hits").replaceChildren();
         $("label").textContent = hits.length
-          ? "Top passage"
+          ? pinned
+            ? "Saved passage"
+            : "Matching passage"
           : lastQuery
             ? "No matching passage"
             : "Ready to search";
         if (!hits.length) {
           $("answer").textContent = lastQuery
-            ? "Try a different keyword or change the collection in Library."
+            ? invalid
+              ? "Use paired quotation marks around a nonempty phrase."
+              : !terms.length && !phrases.length
+                ? "Include a specific keyword or a quoted phrase."
+                : terms.some((t) => /\d/.test(t))
+                  ? "No passage matches all terms and numbers. Folio cannot apply thresholds. Check the original limits before deciding."
+                  : "No passage contains every search term. Try fewer words or choose another collection."
             : "Enter a question to find an exact passage in your documents.";
-          showDoc(pool()[0]);
+          if (lastQuery) {
+            selectedPassage = undefined;
+            updateNotebook();
+            $("prev").disabled = $("next").disabled = true;
+            $("counter").textContent = "";
+            const title = element("h3", "No source selected");
+            const hint = element(
+              "p",
+              "Search for a short phrase in double quotes to find its exact wording, or open a document in Library.",
+            );
+            $("page").replaceChildren(title, hint);
+          } else showDoc(pool()[0]);
           return;
         }
         $("answer").textContent = hits[0].text;
@@ -1063,6 +1298,7 @@ Include speaker travel in the event budget. The events coordinator handles speak
             ["Travel approval", initial],
             ["Lost receipts", "What if I lose a receipt?"],
             ["Home office", "Home office allowance"],
+            ['"Business class"', '"Business class"'],
           ]) {
             const btn = element("button", label);
             btn.onclick = () => search(q);
@@ -1157,7 +1393,12 @@ Include speaker travel in the event budget. The events coordinator handles speak
         }
       };
       $("question").oninput = () => {
-        $("save").disabled = !hits.length || $("question").value.trim() !== lastQuery;
+        const changed = $("question").value.trim() !== lastQuery;
+        $("save").disabled = !hits.length || changed;
+        if (changed) {
+          $("matching").textContent = "Showing previous results. Press Enter to run your new search.";
+          $("matching").classList.add("warn");
+        } else search(lastQuery);
       };
       $("search").onsubmit = (e) => {
         e.preventDefault();
@@ -1178,11 +1419,85 @@ Include speaker travel in the event budget. The events coordinator handles speak
           "",
           ...hits.flatMap((h, i) => [i + 1 + ". " + reference(h), h.text, ""]),
         ].join("\n");
+        download(file, "folio-notes.txt");
+      };
+      function download(file, name) {
         const a = element("a");
         a.href = URL.createObjectURL(new Blob([file], { type: "text/plain;charset=utf-8" }));
-        a.download = "folio-notes.txt";
+        a.download = name;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }
+      // A notebook entry keeps a reference to the exact part plus its
+      // originating query. Document removal purges associated clippings.
+      const notebook = new Map();
+      function updateNotebook() {
+        for (const p of notebook.keys()) if (!docs.includes(p.doc)) notebook.delete(p);
+        $("bookCount").textContent = notebook.size;
+        $("clip").hidden = !selectedPassage;
+        const saved = notebook.has(selectedPassage);
+        $("clip").setAttribute("aria-pressed", saved);
+        $("clipLabel").textContent = saved ? "Saved" : "Save";
+        $("clip").title = saved ? "Remove from notebook" : "Save highlighted passage to notebook";
+        $("clip").setAttribute("aria-label", $("clip").title);
+        if ($("notebook").open) renderBook();
+      }
+      $("clip").onclick = () => {
+        if (!selectedPassage) return;
+        if (notebook.has(selectedPassage)) notebook.delete(selectedPassage);
+        else notebook.set(selectedPassage, lastQuery);
+        updateNotebook();
+      };
+      function renderBook() {
+        $("instructions").textContent = notebook.size
+          ? "Select a citation to reopen its source. Saved passages from all collections stay here until you remove them or reload."
+          : "Use Save in the source reader to collect passages from different searches. Export your notebook before reloading.";
+        $("clippings").replaceChildren();
+        $("downloadBook").disabled = !notebook.size;
+        for (const [p, q] of notebook) {
+          const card = element("article");
+          const row = element("div", "", "row"),
+            jump = element("button", "", "cite"),
+            remove = element("button", "Remove", "small");
+          jump.append(icon("file"), element("span", reference(p)), icon("link"));
+          jump.onclick = () => {
+            $("notebook").close();
+            switchTo(p.doc.id);
+            // Pin the saved excerpt even if a narrower scope changes its rank.
+            search(q, p);
+            $("reader").scrollIntoView({ block: "nearest" });
+            $("page").focus({ preventScroll: true });
+          };
+          remove.onclick = () => {
+            notebook.delete(p);
+            updateNotebook();
+          };
+          row.append(jump, remove);
+          card.append(
+            row,
+            element("p", p.text),
+            element("span", (p.doc.size ? "Imported" : "Sample") + " · " + q, "small"),
+          );
+          $("clippings").append(card);
+        }
+      }
+      $("openBook").onclick = () => {
+        renderBook();
+        $("notebook").showModal();
+      };
+      $("closeBook").onclick = () => $("notebook").close();
+      $("downloadBook").onclick = () => {
+        const file = [
+          "Folio | Evidence notebook",
+          "",
+          ...Array.from(notebook, ([p, q], i) => [
+            i + 1 + ". " + reference(p) + " (" + (p.doc.size ? "Imported" : "Sample") + ")",
+            "Search — " + q,
+            p.text,
+            "",
+          ]).flat(),
+        ].join("\n");
+        download(file, "folio-notebook.txt");
       };
       switchTo("sample");
     </script>

@@ -1,6 +1,6 @@
 # Folio · Document intelligence
 
-Who approves a $2,700 trip? A corporate card may cover the charge, but the travel policy still requires a director’s sign-off. Folio puts the policy, the booking checklist and the exact supporting passages side by side so an operations team can verify the answer.
+Who approves travel over $2,500? Folio locates the director’s sign-off rule and the booking checklist, highlights each passage in its source and lets an operations team collect both citations in one notebook.
 
 **[Try the live demo ↗](https://drkmtr1.github.io/folio-document-search/)**  ·  [View source](index.html)  ·  [Inspect tests](test.py)
 
@@ -11,9 +11,10 @@ Who approves a $2,700 trip? A corporate card may cover the charge, but the trave
 Download [index.html](index.html) and open it in a modern browser. The file includes the reader, search engine and six fictional business documents. It runs offline with no setup or API keys.
 
 1. Start with **Who approves travel over $2,500?** The highlighted passage is on line 5 of *Travel & Expenses*.
-2. Choose the *Booking Checklist* result to see where to attach the approval. Use the arrows to compare sources, then the citation to return to the original rule.
-3. Select **Lost receipts** and use **Export notes** to save the question, ranked excerpts, document names and source lines in a plain text file.
-4. Try your own example. Save the following as `Warehouse.md`, choose **Import**, then ask **Which crates need a forklift?**
+2. Click **Save** in the source reader. Open the *Booking Checklist* result to see where to attach the approval and save that passage too.
+3. Search for `"corporate card limit"` and save the line showing $3,000. Open **Notebook** to compare all three citations, reopen any excerpt or download the collection as plain text. **Export notes** exports just the current search results.
+4. Try `travel insurance`. The sample library mentions travel without covering insurance, so Folio returns no excerpts.
+5. Try your own example. Save the following as `Warehouse.md`, choose **Import**, then ask **Which crates need a forklift?**
 
 ```md
 # Loading dock
@@ -24,8 +25,14 @@ Use bay 3 for incoming shipments.
 ## How it works
 
 - Text stays in the browser tab. Imports automatically switch search to **My files**, keeping sample answers out of personal results. Open **Library** to browse one file, change collections or remove imports. Reloading clears the session. Downloaded notes remain on disk.
-- Folio breaks each document into passages with original line numbers. It tokenizes words, normalizes common variants such as *approves* and *approval*, and ranks passages by a BM25-style score with term coverage and heading context. The highest match and up to four alternatives point back to the same text objects in the reader.
-- Answers are exact excerpts. There is no generative model, server or external search service. One shared term can produce a result. The algorithm cannot resolve conflicting rules, reason about numerical thresholds or guarantee that a passage answers a question. Verify surrounding conditions in the reader.
+- Put a phrase in double quotes to require its literal wording, ignoring case. Combine phrases and keywords, for example `"ten business days" expense report`. Each eligible passage must contain every quoted substring and every remaining content term after normalization. Common filler words drop out. A small English vocabulary groups variants such as *approves* and *approval*.
+- Folio ranks eligible passages using BM25-style term weights, heading context and a boost for adjacent words in query order. The reader shows up to five excerpts with their original line numbers. Select a citation to open its full source.
+- The notebook spans collections. Removing an imported file also removes its saved passages. Export before closing the tab and check for sensitive excerpts before sharing.
+- Folio retrieves text without a generative model. Strict matching can miss paraphrases or information split across paragraphs. Shorten the query to keywords if needed. A match cannot establish that the policy applies to your situation. Folio does not evaluate thresholds, contradictions, dates or eligibility. A search for $2,700 cannot infer a rule from the phrase “over $2,500.”
+
+## Retrieval checks
+
+The [test fixtures](test.py) cover the six synthetic documents. In a Chromium run, the first result matched the expected document and physical line for **17 of 17** examples. **15 of 15** negative controls returned no matching passage. Examples include an unsupported policy topic, reversed quoted words and a dollar figure absent from the text. These small development checks measure regression behavior only. Results on other document sets will vary.
 
 ## Inputs and limits
 
@@ -41,6 +48,6 @@ python -m playwright install chromium
 python test.py
 ```
 
-Set `CHROMIUM_PATH` to use an existing Chromium executable. Tests check source navigation, ranking, missing matches, file isolation, input validation, inert HTML, exports, responsive layouts and absence of HTTP requests.
+Set `CHROMIUM_PATH` to use an existing Chromium executable. Tests check citation navigation, exact phrases, missing matches, import isolation, inert HTML, notebook retention and cleanup, both text exports, responsive layouts and absence of HTTP requests during local use.
 
 An AI-assisted portfolio demonstration with synthetic documents. All policies and financial thresholds are fictional.

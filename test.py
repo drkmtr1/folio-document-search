@@ -6,6 +6,65 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parent
 
 
+# Fixed illustrative cases against the six built-in documents.
+# Expected outputs are exact filename and physical line, not result substrings.
+CASES = [
+    ("Who approves travel over $2,500?", "Travel & Expenses", 5),
+    ("What if I lose a receipt?", "Travel & Expenses", 12),
+    ("Can I book business class?", "Travel & Expenses", 8),
+    ("hotel allowance", "Travel & Expenses", 9),
+    ('"international trips" itinerary', "Travel & Expenses", 6),
+    ('"ten business days" expense report', "Booking Checklist", 5),
+    ("refunds unused tickets", "Booking Checklist", 6),
+    ("Who do I notify for a lost card?", "Corporate Cards", 7),
+    ("temporary card increase", "Corporate Cards", 2),
+    ("home office allowance", "Equipment Requests", 2),
+    ("return equipment project ends", "Equipment Requests", 6),
+    ("vendor intake form", "Vendor Onboarding", 2),
+    ('"purchase order" software', "Vendor Onboarding", 4),
+    ("venue deposit approval", "Event Planning", 2),
+    ("catering quantities", "Event Planning", 4),
+    ("corporate card limit", "Corporate Cards", 2),
+    ("How do I get a refund for unused tickets?", "Booking Checklist", 6),
+]
+NEGATIVES = [
+    "travel insurance",
+    "expense cryptocurrency",
+    "dental allowance",
+    "department director salary",
+    "travel over $7,800",
+    '"home office catering"',
+    '"approval written"',
+    '"budget owner" parking',
+    '"travel over $2,500" taxicab',
+    "who is it",
+    "Is travel insurance included for pets?",
+    "Who approves dinosaur adoption?",
+    "What is the travel allowance for lunar missions?",
+    "Who approves $2,700 travel?",
+    "What if a stolen vehicle was recovered during travel?",
+]
+
+
+def benchmark(page):
+    correct = 0
+    rejected = 0
+    for query, title, line in CASES:
+        match = page.evaluate("q => rank(q).map(p => [p.doc.title,p.line])", query)
+        if match and match[0] == [title, line]:
+            correct += 1
+        else:
+            print("Unexpected result", query, match)
+    for query in NEGATIVES:
+        if not page.evaluate("q => rank(q).length", query):
+            rejected += 1
+        else:
+            print("Unexpected hit", query)
+    print(f"Retrieval fixtures: {correct}/{len(CASES)} first citations, "
+          f"{rejected}/{len(NEGATIVES)} negative controls rejected")
+    assert correct == len(CASES) and rejected == len(NEGATIVES)
+
+
 def run():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
@@ -22,6 +81,7 @@ def run():
             page.press("#question", "Enter")
             return page.inner_text("#answer")
 
+        benchmark(page)
         answer = page.inner_text("#answer")
         assert "department director" in answer
         assert answer == page.inner_text("mark")
@@ -41,6 +101,37 @@ def run():
         ask("zzzzzzzzz")
         assert page.is_disabled("#save") and not page.locator("mark").count()
 
+        assert "eight hours" in ask("What flights qualify for business class?")
+        assert "$3,000" in ask("corporate card limit")
+        assert "thresholds" in ask("Who approves $2,700 travel?")
+        assert "No source selected" in page.inner_text("#page")
+        assert not page.is_visible("#clip")
+        assert not page.locator("mark").count()
+        assert "paired quotation" in ask('"half phrase')
+        assert "budget owner" in ask('“budget owner” intake')
+        assert "temporary increase" in ask('"CORPORATE CARD LIMIT"')
+        page.click("#clip")
+        assert "unused tickets" in ask("How do I get a refund for unused tickets?")
+        page.click("#clip")
+        assert page.inner_text("#bookCount") == "2"
+        page.click("#openBook")
+        assert page.locator("#clippings article").count() == 2
+        with page.expect_download() as exported:
+            page.click("#downloadBook")
+        book = exported.value.path().read_text("utf-8")
+        assert "Corporate Cards · Line 2" in book and "$3,000" in book
+        assert "Booking Checklist · Line 6" in book and "unused tickets" in book
+        assert "How do I get a refund for unused tickets?" in book
+        page.locator("#clippings .cite").first.click()
+        assert "$3,000" in page.inner_text("mark")
+        assert page.inner_text("#label").lower() == "saved passage"
+        page.click("#clip")
+        assert page.inner_text("#bookCount") == "1"
+        page.click("#openBook")
+        page.locator("#clippings button.small").click()
+        assert page.is_disabled("#downloadBook")
+        page.click("#closeBook")
+
         def fixture(name, data):
             return {"name": name, "mimeType": "text/plain", "buffer": data}
 
@@ -56,7 +147,10 @@ def run():
             page.click("#save")
         notes = downloaded.value.path().read_text("utf-8")
         assert "Warehouse.md" in notes and text in notes
+        page.click("#clip")
         assert "bay 8" in ask("loaders")
+        page.click("#clip")
+        assert page.inner_text("#bookCount") == "2"
         ask("Travel")
         assert not page.locator("mark").count()
         page.set_input_files("#files", fixture("Loading.txt", b"Other"))
@@ -67,16 +161,26 @@ def run():
         assert ".txt" in page.inner_text("#notice")
         page.click("#library")
         page.click('[aria-label="Remove Loading.txt"]')
+        assert page.inner_text("#bookCount") == "1"
         page.click("#clear")
+        assert page.inner_text("#bookCount") == "0"
         page.click("#close")
         assert answer == page.inner_text("mark")
         for width in (320, 390, 826, 1024):
             page.set_viewport_size({"width": width, "height": 844})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+            assert page.evaluate("document.querySelector('.tools').scrollWidth <= document.querySelector('.tools').clientWidth"), width
         page.set_viewport_size({"width": 390, "height": 844})
         page.click("#cite")
         assert page.locator("mark").bounding_box()["y"] < 844
         page.click("#jump")
+        page.click("#clip")
+        page.click("#openBook")
+        assert page.is_visible("#downloadBook")
+        page.locator("#clippings .cite").click()
+        assert page.inner_text("mark") == answer
+        page.reload()
+        assert page.inner_text("#bookCount") == "0"
         assert not errors, errors
         assert not external, external
         browser.close()
