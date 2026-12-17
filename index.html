@@ -1,0 +1,1190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Folio — Document search</title>
+    <style>
+      :root {
+        --paper: #faf9f5;
+        --ink: #211c27;
+        --quiet: #696370;
+        --rule: #dedbd7;
+        --iris: #6439b2;
+        --lav: #efe8fb;
+        --serif: Georgia, "Times New Roman", serif;
+        --sans: Arial, Helvetica, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font: 16px/1.5 var(--sans);
+        background: var(--paper);
+        color: var(--ink);
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        background: none;
+        border: 0;
+        padding: 0;
+        text-align: left;
+      }
+      button:hover {
+        color: var(--iris);
+      }
+      button:disabled {
+        opacity: 0.36;
+        cursor: default;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 3px solid #9068de;
+        outline-offset: 4px;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      header {
+        border-bottom: 1px solid var(--rule);
+      }
+      nav,
+      main,
+      footer {
+        max-width: 1536px;
+        padding-inline: 5%;
+        margin: auto;
+      }
+      nav,
+      .row,
+      .tools,
+      .brand,
+      .align,
+      .page-head,
+      .examples {
+        display: flex;
+        align-items: center;
+      }
+      nav {
+        min-height: 86px;
+        gap: 30px;
+        font-size: 15px;
+      }
+      .brand {
+        font: 600 37px/1 var(--serif);
+        letter-spacing: -2px;
+        gap: 11px;
+        margin-right: auto;
+      }
+      .brand svg {
+        width: 38px;
+        height: 38px;
+        color: var(--iris);
+      }
+      .align {
+        gap: 8px;
+      }
+      .local {
+        color: var(--quiet);
+        font-size: 14px;
+      }
+      .local svg {
+        color: #436b57;
+      }
+      .outline {
+        border: 1px solid #c8c3cc;
+        border-radius: 10px;
+        padding: 10px 17px;
+        background: #fffdfa;
+      }
+      .outline:hover {
+        border-color: var(--iris);
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+        gap: 5%;
+        padding-block: 48px 38px;
+      }
+      .workspace {
+        min-width: 0;
+        padding-top: 9px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font: normal clamp(44px, 5.5vw, 84px)/1.03 var(--serif);
+        letter-spacing: -0.057em;
+        margin: 0 0 30px;
+      }
+      em {
+        color: var(--iris);
+        font-weight: normal;
+      }
+      form {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 9px 9px 19px;
+        background: white;
+        border: 1px solid #beb6c9;
+        box-shadow:
+          0 4px 14px #432b6b0a,
+          0 2px 3px #20113108;
+        border-radius: 15px;
+      }
+      form:focus-within {
+        outline: 2px solid #b798ec;
+      }
+      form > svg {
+        width: 23px;
+        height: 23px;
+        color: var(--quiet);
+      }
+      input[type="search"] {
+        min-width: 0;
+        flex: 1;
+        background: none;
+        border: none;
+        outline: none;
+        font-size: clamp(16px, 1.4vw, 21px);
+        letter-spacing: -0.02em;
+      }
+      .solid {
+        background: var(--iris);
+        color: white;
+        border-radius: 9px;
+        padding: 12px 18px;
+      }
+      .solid:hover {
+        color: white;
+        background: #49278b;
+      }
+      .solid:disabled {
+        color: white;
+      }
+      form .solid {
+        width: 49px;
+        height: 49px;
+        flex: none;
+      }
+      .solid svg {
+        width: 23px;
+        height: 23px;
+      }
+      .examples {
+        margin: 17px 0 36px;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      .examples button,
+      .examples span {
+        font-size: 13px;
+        color: var(--quiet);
+      }
+      .examples span {
+        margin-right: 3px;
+      }
+      .examples button {
+        border: 1px solid var(--rule);
+        border-radius: 20px;
+        padding: 6px 12px;
+      }
+      .examples button:hover {
+        color: var(--iris);
+        background: var(--lav);
+        border-color: #c1addd;
+      }
+      .row {
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .kicker {
+        font: 600 12px/1.45 var(--sans);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--quiet);
+      }
+      #best {
+        color: var(--iris);
+      }
+      #best svg {
+        width: 20px;
+        height: 20px;
+        fill: currentColor;
+        stroke: none;
+      }
+      #save,
+      .small {
+        font-size: 14px;
+        color: var(--quiet);
+      }
+      #save:hover,
+      .small:hover {
+        color: var(--iris);
+      }
+      #answer {
+        font: normal clamp(25px, 2.22vw, 34px)/1.29 var(--serif);
+        margin: 20px 0 16px;
+        letter-spacing: -0.02em;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+      .cite {
+        font-size: 14px;
+        color: #5736a2;
+        gap: 7px;
+        max-width: 100%;
+        line-height: 1.5;
+      }
+      .cite span {
+        overflow-wrap: anywhere;
+      }
+      .cite:hover span {
+        text-decoration: underline;
+      }
+      .cite svg:last-child {
+        width: 15px;
+      }
+      #other {
+        border-top: 1px solid var(--rule);
+        margin-top: 32px;
+        padding-top: 25px;
+      }
+      .hit {
+        display: block;
+        width: 100%;
+        padding: 18px 0;
+        border-bottom: 1px solid var(--rule);
+      }
+      .hit:last-child {
+        border: 0;
+      }
+      .hit.current .source {
+        color: var(--iris);
+      }
+      .source {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 14px;
+        color: var(--quiet);
+        margin-bottom: 5px;
+        overflow-wrap: anywhere;
+      }
+      .source svg:last-child {
+        margin-left: auto;
+        width: 16px;
+      }
+      .excerpt {
+        font-size: 16px;
+        line-height: 1.5;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+      }
+      #reader {
+        align-self: start;
+        min-width: 0;
+        position: sticky;
+        top: 16px;
+        border-radius: 20px;
+        background: #eeeaf4;
+        border: 1px solid #e3ddeb;
+        padding: 0 26px 32px;
+        scroll-margin: 12px;
+      }
+      .tools {
+        min-height: 72px;
+        gap: 7px;
+        color: #554969;
+      }
+      .tools .kicker {
+        margin-right: auto;
+        color: inherit;
+        gap: 10px;
+      }
+      .icon {
+        height: 34px;
+        width: 34px;
+        border: 1px solid #d6cde2;
+        border-radius: 50%;
+      }
+      .icon:hover:enabled {
+        background: white;
+      }
+      #counter {
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+        margin-right: 5px;
+      }
+      .stack {
+        position: relative;
+        isolation: isolate;
+      }
+      .stack:before,
+      .stack:after {
+        content: "";
+        position: absolute;
+        inset: 0 9px -6px;
+        background: #fffdfa;
+        border: 1px solid #ded8e7;
+        border-radius: 7px;
+        z-index: -1;
+      }
+      .stack:after {
+        inset: 0 17px -11px;
+        z-index: -2;
+      }
+      #page {
+        background: #fffefa;
+        border: 1px solid #ded8e7;
+        border-radius: 7px;
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #d7cee4 transparent;
+        height: clamp(475px, 66vh, 750px);
+        box-shadow: 0 7px 16px #35234e0a;
+        padding: 0 clamp(24px, 3.2vw, 52px) 36px;
+        overflow-wrap: anywhere;
+      }
+      .page-head {
+        justify-content: space-between;
+        padding-bottom: 17px;
+        border-bottom: 1px solid var(--rule);
+        margin-bottom: 26px;
+      }
+      .page-head span {
+        font: 12px/1.2 monospace;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--quiet);
+        padding-top: 21px;
+      }
+      .ribbon {
+        display: block;
+        height: 53px;
+        width: 32px;
+        background: var(--iris);
+        clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 79%, 0 100%);
+        margin-top: -1px;
+      }
+      #page h2 {
+        font: normal clamp(32px, 3vw, 46px)/1.1 var(--serif);
+        letter-spacing: -0.043em;
+        margin-bottom: 21px;
+      }
+      #page h3 {
+        font: bold 19px/1.3 var(--serif);
+        margin: 24px 0 10px;
+      }
+      #page p {
+        font: normal clamp(17px, 1.34vw, 20px)/1.53 var(--serif);
+        margin: 0 0 13px;
+        color: #48414d;
+        white-space: pre-wrap;
+        position: relative;
+      }
+      #page mark {
+        background: #e5d5ff;
+        color: #281447;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
+        padding: 2px 0;
+      }
+      #page p.active:before {
+        content: "";
+        position: absolute;
+        left: -16px;
+        top: 3px;
+        bottom: 3px;
+        width: 3px;
+        background: var(--iris);
+      }
+      #jump {
+        display: none;
+      }
+      footer {
+        border-top: 1px solid var(--rule);
+        font-size: 13px;
+        color: var(--quiet);
+        padding-block: 21px;
+      }
+      dialog {
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        border-radius: 18px;
+        color: inherit;
+        padding: 28px;
+        width: min(560px, 93vw);
+        max-height: 88vh;
+      }
+      dialog::backdrop {
+        background: #21163069;
+      }
+      dialog h2 {
+        font: 36px var(--serif);
+        letter-spacing: -1px;
+      }
+      dialog p {
+        margin: 12px 0;
+        color: var(--quiet);
+        font-size: 15px;
+      }
+      .libraryrow {
+        padding-block: 13px;
+        border-top: 1px solid var(--rule);
+      }
+      .libraryrow > button:first-child {
+        min-width: 0;
+        flex: 1;
+        justify-content: flex-start;
+        overflow-wrap: anywhere;
+        display: block;
+      }
+      .libraryrow small {
+        color: var(--quiet);
+        display: block;
+      }
+      .libraryrow .icon {
+        flex: none;
+      }
+      #scope {
+        font-size: 14px;
+        padding: 0 0 14px;
+        flex-wrap: wrap;
+      }
+      #scope select {
+        max-width: 100%;
+        min-width: 0;
+        padding: 7px 12px;
+        border-radius: 6px;
+        border: 1px solid #c8c3cc;
+        background: white;
+      }
+      #notice {
+        color: #953a2c;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+      #notice:empty {
+        display: none;
+      }
+      #notice:not(:empty) {
+        margin: 0 0 15px;
+      }
+      #mode {
+        margin: 0 0 20px;
+        overflow-wrap: anywhere;
+        max-width: 100%;
+        color: var(--iris);
+        display: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 1030px) {
+        nav,
+        main,
+        footer {
+          padding-inline: 3%;
+        }
+        main {
+          gap: 3%;
+        }
+        #reader {
+          padding: 0 15px 24px;
+        }
+        .examples {
+          margin-bottom: 25px;
+        }
+        .examples button {
+          padding: 6px 10px;
+        }
+        .tools {
+          gap: 4px;
+        }
+        .tools .kicker {
+          letter-spacing: 0.055em;
+        }
+      }
+      @media (max-width: 825px) {
+        nav,
+        main,
+        footer {
+          padding-inline: 5%;
+        }
+        nav {
+          min-height: 73px;
+          gap: 18px;
+        }
+        .local {
+          display: none;
+        }
+        main {
+          display: flex;
+          flex-direction: column;
+          gap: 24px;
+          padding-block: 28px;
+        }
+        .workspace {
+          padding: 0;
+        }
+        #reader {
+          width: 100%;
+          position: static;
+        }
+        #jump {
+          display: flex;
+          justify-content: center;
+          padding: 12px 0 0;
+          margin: auto;
+        }
+        #page {
+          height: 60vh;
+        }
+        h1 {
+          font-size: clamp(42px, 10vw, 68px);
+          margin-bottom: 23px;
+        }
+        .tools {
+          min-height: 58px;
+        }
+        footer.row {
+          flex-wrap: wrap;
+        }
+        .examples {
+          margin: 14px 0 25px;
+        }
+        .excerpt {
+          font-size: 15px;
+        }
+      }
+      @media (max-width: 520px) {
+        .brand {
+          font-size: 30px;
+          gap: 7px;
+        }
+        .brand svg {
+          width: 29px;
+          height: 29px;
+        }
+        nav {
+          gap: 14px;
+          font-size: 14px;
+        }
+        nav .outline {
+          padding: 8px 10px;
+        }
+        nav button {
+          gap: 5px;
+        }
+        nav button svg {
+          width: 16px;
+        }
+        nav #filelabel,
+        form > svg {
+          display: none;
+        }
+        form {
+          padding: 7px 7px 7px 11px;
+          gap: 5px;
+        }
+        form .solid {
+          width: 42px;
+          height: 42px;
+        }
+        input[type="search"] {
+          font-size: 16px;
+        }
+        #page {
+          padding-inline: 21px;
+        }
+        #page h2 {
+          font-size: 32px;
+        }
+        #page p.active:before {
+          left: -11px;
+        }
+        .kicker {
+          font-size: 11px;
+        }
+        #save {
+          font-size: 13px;
+        }
+        .examples button {
+          font-size: 12px;
+          padding: 5px 9px;
+        }
+        .examples span {
+          display: none;
+        }
+        .examples {
+          gap: 5px;
+        }
+        .tools .kicker svg {
+          display: none;
+        }
+        .libraryrow {
+          font-size: 14px;
+        }
+        dialog {
+          padding: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header
+      ><nav>
+        <div class="brand"
+          ><svg viewBox="0 0 40 40" aria-hidden="true" style="fill: currentColor; stroke: none">
+            <path d="M3 8 17 13V36L3 30Z" />
+            <path d="M20 13 37 6V29L20 36Z" opacity=".58" />
+            <path d="M8 3 20 7V32L8 27Z" opacity=".48" />
+            <path d="M19 8 31 2V26L19 32Z" /></svg
+          >Folio</div
+        >
+        <span class="local align"><i data-icon="lock"></i> On device</span>
+        <button id="library"><i data-icon="books"></i>Library<span id="filelabel"></span></button>
+        <button class="outline" id="import"><i data-icon="plus"></i>Import</button>
+        <input type="file" id="files" multiple accept=".md,.txt" hidden /> </nav
+    ></header>
+    <main>
+      <section class="workspace">
+        <h1 id="top">Ask the <em>library.</em></h1>
+        <button class="small" id="mode"></button>
+        <form id="search">
+          <i data-icon="search"></i>
+          <input
+            type="search"
+            aria-label="Question or keywords"
+            placeholder="Ask a question or enter keywords"
+            maxlength="300"
+            spellcheck="false"
+            autocomplete="off"
+            required
+            id="question"
+          />
+          <button class="solid" aria-label="Search" title="Search"><i data-icon="arrow"></i></button>
+        </form>
+        <div class="examples" id="examples"></div>
+        <div id="notice" role="alert"></div>
+        <div class="row">
+          <div class="kicker align" id="best"
+            ><i data-icon="quote"></i><span id="label">Top passage</span></div
+          >
+          <button id="save"><i data-icon="download"></i>Export notes</button>
+        </div>
+        <section aria-live="polite" aria-atomic="true">
+          <p id="answer"></p>
+          <button class="cite" id="cite"></button>
+        </section>
+        <div id="other"><h2 class="kicker">Related passages</h2><div id="hits"></div></div>
+      </section>
+      <aside id="reader" aria-label="Source reader">
+        <div class="tools">
+          <span class="kicker align"><i data-icon="book"></i>Source reader</span>
+          <span id="counter"></span>
+          <button class="icon" aria-label="Previous match" title="Previous match" id="prev"
+            ><i data-icon="left"></i
+          ></button>
+          <button class="icon" aria-label="Next match" title="Next match" id="next"
+            ><i data-icon="right"></i
+          ></button>
+        </div>
+        <div class="stack"><article id="page" tabindex="0"></article></div>
+        <button id="jump" class="small"><i data-icon="up"></i>Back to results</button>
+      </aside>
+    </main>
+    <footer class="row"
+      ><span id="dataset"></span><span>Exact excerpts · Local search · No uploads</span></footer
+    >
+    <dialog id="dialog">
+      <div class="row"
+        ><h2>Library</h2
+        ><button id="close" aria-label="Close library" class="icon"><i data-icon="x"></i></button
+      ></div>
+      <p
+        >Import UTF-8 text or Markdown files. Files stay in this tab until you remove them or reload. Up to
+        20 files, 200 KB each and 1 MB total.</p
+      >
+      <div class="row" id="scope"
+        ><label for="collection">Search in</label
+        ><select id="collection"></select
+      ></div>
+      <div id="docs"></div>
+      <div class="row"
+        ><button class="solid" id="more"><i data-icon="plus"></i>Import files</button
+        ><button id="clear" class="small">Clear imports</button></div
+      >
+    </dialog>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const paths = {
+        lock: "M5 10h14v10H5zM8 10V7a4 4 0 018 0v3M12 14v2",
+        books: "M4 4v16M8 4v16M12 6v14M16 4l4 16",
+        plus: "M12 4v16M4 12h16",
+        search: "M17 17l4 4M18 10.5a7.5 7.5 0 11-15 0 7.5 7.5 0 0115 0",
+        arrow: "M4 12h16M13 5l7 7-7 7",
+        download: "M12 3v12M7 10l5 5 5-5M4 15v5h16v-5",
+        quote: "M2 19v-7Q2 4 11 3V6Q6 7 6 11H11V19ZM13 19v-7Q13 4 22 3V6Q17 7 17 11H22V19Z",
+        book: "M12 6Q6 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+        left: "M14 6l-6 6 6 6",
+        right: "M10 6l6 6-6 6",
+        up: "M12 20V4M5 11l7-7 7 7",
+        x: "M6 6l12 12M18 6L6 18",
+        link: "M5 19 19 5M7 5h12v12",
+        file: "M5 2h9l5 5v15H5zM14 2v5h5M9 12h6M9 16h4",
+      };
+      function icon(name) {
+        const ns = "http://www.w3.org/2000/svg",
+          svg = document.createElementNS(ns, "svg"),
+          path = document.createElementNS(ns, "path");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("aria-hidden", "true");
+        path.setAttribute("d", paths[name]);
+        svg.append(path);
+        return svg;
+      }
+      document.querySelectorAll("[data-icon]").forEach((el) => el.replaceWith(icon(el.dataset.icon)));
+      function element(tag, text = "", cls = "") {
+        const el = document.createElement(tag);
+        el.textContent = text;
+        el.className = cls;
+        return el;
+      }
+      const samples = [
+        [
+          "Travel & Expenses",
+          "Finance",
+          `## 1. Trip planning
+Use the team booking portal for flights, hotel rooms and ground transport. Compare the full trip cost, including fees, before selecting a fare.
+## 2. Approval limits
+A manager can approve travel up to and including $2,500 for a single trip.
+Travel over $2,500 requires written approval from the department director before booking.
+For international trips, attach an itinerary and the host team’s invitation to your request.
+## 3. Flights and hotels
+Book economy fares for domestic flights. Business class is permitted on flights longer than eight hours with advance director approval.
+The standard hotel allowance is $210 per night before taxes. Include a rate comparison for exceptions.
+## 4. Receipts
+Itemized receipts are required for individual expenses of $25 or more and for all lodging charges.
+When a receipt is missing, submit a signed expense declaration with the date, amount and business purpose.`,
+        ],
+        [
+          "Booking Checklist",
+          "Operations",
+          `## 1. Before you book
+For travel over $2,500, attach the director’s approval to the trip request in the booking portal.
+Include any conference fees in the estimated cost. Save the trip number for your expense report.
+## 2. After your trip
+Submit the expense report within ten business days of returning. Include the trip number and itemized receipts.
+Use the travel desk to request refunds for unused tickets. Rebook only after confirming the credit balance.`,
+        ],
+        [
+          "Corporate Cards",
+          "Finance",
+          `## 1. Card limits
+The standard corporate card limit is $3,000 per month. A temporary increase requires finance approval.
+## 2. Travel charges
+A corporate card does not replace travel approval, even when the trip is within the card limit.
+## 3. Monthly close
+Upload itemized receipts by the third business day of each month. Mark disputed charges before submitting the statement.
+Report a lost card to the card issuer immediately, then notify the finance team.`,
+        ],
+        [
+          "Equipment Requests",
+          "Workplace",
+          `## 1. Home office
+Each new employee has a $450 home office allowance for a monitor, keyboard and accessories.
+## 2. Replacement equipment
+Submit a replacement request with the old asset number and a description of the issue. The equipment team reviews requests each Tuesday.
+## 3. Returns
+Return loaned equipment within five business days after a project ends. Use the prepaid label supplied by the equipment desk.`,
+        ],
+        [
+          "Vendor Onboarding",
+          "Purchasing",
+          `## 1. New vendors
+Submit the vendor intake form with the supplier name, service description, budget owner and expected annual spend.
+## 2. Purchase orders
+A purchase order is required for software subscriptions and one-time purchases above $1,000.
+Request approval from the budget owner before signing a new order.
+## 3. Renewals
+Notify purchasing at least 30 days before a subscription renewal. Provide a current usage report and projected seat count.`,
+        ],
+        [
+          "Event Planning",
+          "Operations",
+          `## 1. Venue deposits
+A venue deposit above $750 requires approval from the events manager. Record the cancellation terms before paying.
+## 2. Catering
+Confirm catering quantities three business days before the event. Order one meal per confirmed attendee.
+## 3. Guest speakers
+Include speaker travel in the event budget. The events coordinator handles speaker bookings through the guest portal.`,
+        ],
+      ];
+      const stop = new Set(
+        "a an and are as at be by can could do does for from how i if in is it my of on or our should the this to we what when where which who will with would you your".split(
+          " ",
+        ),
+      );
+      const roots = new Map();
+      for (const group of [
+        "approval approvals approve approves approved authorizes authorize",
+        "travel traveling travelling trip trips",
+        "receipt receipts",
+        "missing lost lose",
+        "expense expenses",
+        "required requires require need needs",
+        "book bookings booking",
+        "card cards",
+        "supplier suppliers vendor vendors",
+        "returns return",
+        "limit limits",
+        "flight flights",
+        "order orders",
+        "over above exceeding",
+      ]) {
+        const words = group.split(" ");
+        for (const word of words) roots.set(word, words[0]);
+      }
+      function tokens(text) {
+        return (
+          text
+            .toLowerCase()
+            .replace(/(\d),(?=\d{3}\b)/g, "$1")
+            .match(/[\p{L}\p{N}]+/gu) || []
+        )
+          .filter((t) => !stop.has(t))
+          .map((t) => roots.get(t) || t);
+      }
+      let serial = 0;
+      function documentOf(title, category, body, size = 0) {
+        const doc = { id: String(++serial), title, category, size, sections: [], parts: [] };
+        let heading = "";
+        body.split(/\r\n?|\n/).forEach((line, n) => {
+          if (!line.trim()) return;
+          const head = line.match(/^#{1,6}\s+(.+)/);
+          if (head) {
+            heading = head[1];
+            doc.sections.push({ heading });
+            return;
+          }
+          for (let i = 0; i < line.length;) {
+            let end = Math.min(line.length, i + 680);
+            if (end < line.length) {
+              const space = line.lastIndexOf(" ", end);
+              if (space > i + 350) end = space;
+              if (/[\uD800-\uDBFF]/.test(line[end - 1])) end--;
+            }
+            const text = line.slice(i, end).trim();
+            i = end;
+            if (!text) continue;
+            const part = {
+              doc,
+              text,
+              line: n + 1,
+              index: doc.parts.length,
+              heading,
+              words: tokens(text),
+              context: new Set(tokens(title + " " + heading)),
+            };
+            doc.parts.push(part);
+            doc.sections.push(part);
+          }
+        });
+        return doc;
+      }
+      const docs = samples.map((s) => documentOf(...s));
+      const initial = "Who approves travel over $2,500?";
+      let scope = "sample",
+        hits = [],
+        index = 0,
+        lastQuery = "",
+        active;
+      function pool() {
+        return docs.filter((d) =>
+          scope === "sample" ? !d.size : scope === "user" ? d.size : d.id === scope,
+        );
+      }
+      function rank(query) {
+        const terms = [...new Set(tokens(query))],
+          parts = pool().flatMap((d) => d.parts);
+        if (!terms.length) return [];
+        const avg = parts.reduce((a, p) => a + p.words.length, 0) / parts.length;
+        const weights = terms.map((t) =>
+          Math.log(1 + (parts.length + 0.5) / (1 + parts.filter((p) => p.words.includes(t)).length)),
+        );
+        return parts
+          .map((p) => {
+            let score = 0,
+              matches = 0;
+            terms.forEach((t, i) => {
+              const freq = p.words.filter((w) => w === t).length;
+              if (freq) {
+                matches++;
+                score += (weights[i] * freq * 2.2) / (freq + 1.2 * (0.25 + (0.75 * p.words.length) / avg));
+              }
+              if (p.context.has(t)) score += 0.15 * weights[i];
+            });
+            return { p, score: score * (matches / terms.length), matches };
+          })
+          .filter((x) => x.matches)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 5)
+          .map((x) => x.p);
+      }
+      function reference(p) {
+        return p.doc.title + " · Line " + p.line;
+      }
+      function showDoc(doc, selected) {
+        active = doc;
+        const page = $("page"),
+          head = element("div", "", "page-head");
+        head.append(
+          element("span", doc.category + " / " + (doc.size ? "Local file" : "Sample")),
+          element("b", "", "ribbon"),
+        );
+        page.replaceChildren(head, element("h2", doc.title));
+        let anchor;
+        for (const part of doc.sections) {
+          if (!part.text) {
+            page.append(element("h3", part.heading));
+            continue;
+          }
+          const line = element("p");
+          line.title = "Line " + part.line;
+          if (part === selected) {
+            line.className = "active";
+            line.append(element("mark", part.text));
+            anchor = line;
+          } else line.textContent = part.text;
+          page.append(line);
+        }
+        page.scrollTop = 0;
+        if (anchor) {
+          const y = anchor.getBoundingClientRect().top - page.getBoundingClientRect().top;
+          if (y + anchor.offsetHeight > page.clientHeight - 24) page.scrollTop = y - 75;
+        }
+        $("counter").textContent = selected ? index + 1 + " / " + hits.length : "";
+        $("prev").disabled = !selected || index === 0;
+        $("next").disabled = !selected || index >= hits.length - 1;
+        [...$("hits").children].forEach((hit, i) =>
+          hit.classList.toggle("current", selected && index === i + 1),
+        );
+      }
+      function go(i, jump = true) {
+        index = i;
+        showDoc(hits[i].doc, hits[i]);
+        if (jump && window.innerWidth <= 825) $("reader").scrollIntoView();
+      }
+      function search(query) {
+        lastQuery = query.trim();
+        $("question").value = lastQuery;
+        hits = rank(lastQuery);
+        $("save").disabled = !hits.length;
+        $("cite").hidden = !hits.length;
+        $("other").hidden = hits.length < 2;
+        $("hits").replaceChildren();
+        $("label").textContent = hits.length
+          ? "Top passage"
+          : lastQuery
+            ? "No matching passage"
+            : "Ready to search";
+        if (!hits.length) {
+          $("answer").textContent = lastQuery
+            ? "Try a different keyword or change the collection in Library."
+            : "Enter a question to find an exact passage in your documents.";
+          showDoc(pool()[0]);
+          return;
+        }
+        $("answer").textContent = hits[0].text;
+        $("cite").replaceChildren(icon("file"), element("span", reference(hits[0])), icon("link"));
+        hits.slice(1).forEach((p, i) => {
+          const hit = element("button", "", "hit"),
+            meta = element("span", "", "source");
+          meta.append(icon("file"), element("span", reference(p)), icon("link"));
+          hit.append(meta, element("span", p.text, "excerpt"));
+          hit.onclick = () => go(i + 1);
+          $("hits").append(hit);
+        });
+        go(0, false);
+      }
+      function switchTo(value) {
+        scope = value;
+        $("filelabel").textContent = "(" + docs.length + ")";
+        $("examples").replaceChildren();
+        const sample = value === "sample";
+        $("mode").style.display = sample ? "none" : "flex";
+        $("mode").textContent =
+          value === "user" ? "Search in my files ▾" : sample ? "" : "Search in " + pool()[0].title + " ▾";
+        $("dataset").textContent = sample
+          ? "6 synthetic documents · Sample library"
+          : pool().length +
+            " document(s) in scope · " +
+            (pool()[0].size ? "Local files" : "Synthetic sample");
+        if (sample) {
+          $("examples").append(element("span", "Try"));
+          for (const [label, q] of [
+            ["Travel approval", initial],
+            ["Lost receipts", "What if I lose a receipt?"],
+            ["Home office", "Home office allowance"],
+          ]) {
+            const btn = element("button", label);
+            btn.onclick = () => search(q);
+            $("examples").append(btn);
+          }
+        }
+        search(sample ? initial : "");
+      }
+      function library() {
+        const select = $("collection");
+        select.replaceChildren(new Option("Sample library", "sample"));
+        if (docs.some((d) => d.size)) select.add(new Option("My files", "user"));
+        select.value = scope === "sample" || scope === "user" ? scope : "";
+        if (!select.value) select.add(new Option(pool()[0].title, scope, true, true));
+        $("clear").hidden = !docs.some((d) => d.size);
+        $("docs").replaceChildren();
+        for (const d of [...docs].reverse()) {
+          const row = element("div", "", "row libraryrow"),
+            open = element("button", d.title);
+          open.append(element("small", d.category + " · " + d.parts.length + " passages"));
+          open.onclick = () => {
+            $("dialog").close();
+            switchTo(d.id);
+            $("question").focus();
+          };
+          row.append(open);
+          if (d.size) {
+            const remove = element("button", "", "icon");
+            remove.append(icon("x"));
+            remove.setAttribute("aria-label", "Remove " + d.title);
+            remove.onclick = () => {
+              docs.splice(docs.indexOf(d), 1);
+              switchTo(docs.some((x) => x.size) ? "user" : "sample");
+              library();
+            };
+            row.append(remove);
+          }
+          $("docs").append(row);
+        }
+        if (!$("dialog").open) $("dialog").showModal();
+      }
+      $("library").onclick = $("mode").onclick = library;
+      $("collection").onchange = (e) => {
+        $("dialog").close();
+        switchTo(e.target.value);
+      };
+      $("clear").onclick = () => {
+        docs.splice(samples.length);
+        switchTo("sample");
+        library();
+      };
+      $("close").onclick = () => $("dialog").close();
+      $("more").onclick = () => {
+        $("dialog").close();
+        $("files").click();
+      };
+      $("import").onclick = () => $("files").click();
+      $("files").onchange = async (e) => {
+        const files = Array.from(e.target.files);
+        e.target.value = "";
+        let added = 0,
+          errors = [];
+        $("import").disabled = $("library").disabled = $("mode").disabled = true;
+        try {
+          for (const f of files) {
+            try {
+              if (!/\.(md|txt)$/i.test(f.name)) throw Error("Choose a .txt or .md file.");
+              if (
+                !f.size ||
+                f.size > 200000 ||
+                docs.length >= samples.length + 20 ||
+                docs.reduce((a, d) => a + d.size, 0) + f.size > 1000000
+              )
+                throw Error("Check file size and library limits.");
+              if (docs.some((d) => d.title === f.name))
+                throw Error("Already imported. Remove the existing file first.");
+              const text = new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer());
+              if (text.includes("\0")) throw Error("Binary data is unsupported.");
+              if (text.split(/\r\n?|\n/).length > 3000) throw Error("Limit each file to 3,000 lines.");
+              const d = documentOf(f.name, "Imported", text, f.size);
+              if (!d.parts.length) throw Error("Include body text below any headings.");
+              docs.push(d);
+              added++;
+            } catch (err) {
+              errors.push(f.name + " — " + err.message);
+            }
+          }
+        } finally {
+          $("import").disabled = $("library").disabled = $("mode").disabled = false;
+          if (added) switchTo("user");
+          $("notice").textContent = errors.join(" ");
+        }
+      };
+      $("question").oninput = () => {
+        $("save").disabled = !hits.length || $("question").value.trim() !== lastQuery;
+      };
+      $("search").onsubmit = (e) => {
+        e.preventDefault();
+        $("notice").textContent = "";
+        search($("question").value);
+      };
+      $("cite").onclick = () => {
+        go(0);
+        $("page").focus({ preventScroll: true });
+      };
+      $("prev").onclick = () => go(index - 1, false);
+      $("next").onclick = () => go(index + 1, false);
+      $("jump").onclick = () => $("top").scrollIntoView();
+      $("save").onclick = () => {
+        const file = [
+          "Folio | Search notes",
+          lastQuery,
+          "",
+          ...hits.flatMap((h, i) => [i + 1 + ". " + reference(h), h.text, ""]),
+        ].join("\n");
+        const a = element("a");
+        a.href = URL.createObjectURL(new Blob([file], { type: "text/plain;charset=utf-8" }));
+        a.download = "folio-notes.txt";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      };
+      switchTo("sample");
+    </script>
+  </body>
+</html>
