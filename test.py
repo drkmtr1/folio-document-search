@@ -1,7 +1,7 @@
 """Exercise Folio in Chromium using a local file URL."""
 import os
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parent
 
@@ -81,6 +81,21 @@ def run():
             page.press("#question", "Enter")
             return page.inner_text("#answer")
 
+        def load_brief():
+            with page.expect_download() as export:
+                page.click("#exportBrief")
+            assert export.value.suggested_filename == "folio-brief.html"
+            html = export.value.path().read_text("utf-8")
+            assert html.startswith("<!doctype html>")
+            brief = browser.new_page()
+            brief.set_default_timeout(3000)
+            brief.on("pageerror", lambda error: errors.append(str(error)))
+            brief.on("request", lambda request: external.append(request.url))
+            brief.set_content(html)
+            assert not brief.locator("script,img,iframe,link,form,object").count()
+            assert brief.locator('meta[http-equiv="Content-Security-Policy"]').count() == 1
+            return brief
+
         benchmark(page)
         answer = page.inner_text("#answer")
         assert "department director" in answer
@@ -154,9 +169,32 @@ def run():
         assert page.inner_text("#bookCount") == "2"
         page.click("#openBook")
         assert page.locator("#clippings article").count() == 2
+        page.fill("#briefTitle", "Finance desk · Travel")
+        annotation = "Review the monthly cap separately.\nConfirm the balance."
+        page.locator("#clippings textarea").first.fill(annotation)
+        page.click("#closeBook")
+        page.click("#openBook")
+        assert page.locator("#clippings textarea").first.input_value() == annotation
+        brief = load_brief()
+        assert brief.title() == "Finance desk · Travel"
+        assert brief.locator("article").count() == 2
+        assert brief.locator(".note p").all_text_contents() == [annotation]
+        assert brief.locator("aside h2").all_text_contents() == ["Corporate Cards", "Booking Checklist"]
+        assert brief.locator("aside small").all_text_contents() == [
+            "Line 2 · Synthetic sample", "Line 6 · Synthetic sample"
+        ]
+        assert brief.locator("blockquote").all_text_contents() == page.locator("#clippings article p").all_text_contents()
+        assert "refund for unused tickets" in brief.locator(".query").last.inner_text()
+        brief.emulate_media(media="print")
+        assert brief.evaluate("getComputedStyle(document.querySelector('article')).breakInside") == "avoid"
+        brief.emulate_media(media="screen")
+        brief.set_viewport_size({"width": 320, "height": 700})
+        assert brief.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        brief.close()
         with page.expect_download() as exported:
             page.click("#downloadBook")
         book = exported.value.path().read_text("utf-8")
+        assert annotation in book
         assert "Corporate Cards · Line 2" in book and "$3,000" in book
         assert "Booking Checklist · Line 6" in book and "unused tickets" in book
         assert "How do I get a refund for unused tickets?" in book
@@ -167,7 +205,9 @@ def run():
         assert page.inner_text("#bookCount") == "1"
         page.click("#openBook")
         page.locator("#clippings button.small").click()
-        assert page.is_disabled("#downloadBook")
+        assert page.is_disabled("#downloadBook") and page.is_disabled("#exportBrief")
+        assert page.input_value("#briefTitle") == ""
+        assert page.evaluate("annotations.size") == 0
         page.click("#closeBook")
 
         def fixture(name, data):
@@ -178,7 +218,7 @@ def run():
             fixture("Warehouse.md", ("# Dock\r\n\r\n"+text).encode()),
             fixture("Loading.txt", b"Return loaders to bay 8."),
         ])
-        page.wait_for_function("document.querySelector('#filelabel').textContent==='(8)'")
+        expect(page.locator("#filelabel")).to_have_text("(8)")
         ask("forklift insurance")
         assert "Leaves out · insurance" in page.inner_text("#recovery")
         assert "Corporate Cards" not in page.inner_text("#recovery")
@@ -193,6 +233,17 @@ def run():
         assert "bay 8" in ask("loaders")
         page.click("#clip")
         assert page.inner_text("#bookCount") == "2"
+        page.click("#openBook")
+        markup = '</title><script>alert(1)</script><img src="invalid">'
+        page.fill("#briefTitle", markup)
+        page.locator("#clippings textarea").last.fill(markup)
+        brief = load_brief()
+        assert brief.title() == markup
+        assert brief.locator(".note p").inner_text() == markup
+        assert brief.locator("blockquote").first.text_content() == text
+        assert brief.locator("aside small").first.inner_text() == "Line 3 · Imported file"
+        brief.close()
+        page.click("#closeBook")
         ask("Travel")
         assert not page.locator("mark").count()
         page.set_input_files("#files", fixture("Loading.txt", b"Other"))
@@ -204,6 +255,7 @@ def run():
         page.click("#library")
         page.click('[aria-label="Remove Loading.txt"]')
         assert page.inner_text("#bookCount") == "1"
+        assert page.evaluate("annotations.size") == 0
         page.click("#clear")
         assert page.inner_text("#bookCount") == "0"
         page.click("#close")
@@ -227,7 +279,8 @@ def run():
         page.reload()
         page.click("#clip")
         page.click("#openBook")
-        assert page.is_visible("#downloadBook")
+        assert page.is_visible("#downloadBook") and page.is_visible("#exportBrief")
+        assert page.evaluate("document.querySelector('#notebook').scrollWidth <= document.querySelector('#notebook').clientWidth")
         page.locator("#clippings .cite").click()
         assert page.inner_text("mark") == answer
         page.reload()
@@ -235,7 +288,8 @@ def run():
         assert not errors, errors
         assert not external, external
         browser.close()
-        print("PASS: retrieval, citations, imports, export, isolation, layout and offline checks")
+        print("PASS: citations, comparison, query recovery, notebook, standalone brief, "
+              "inert markup, imports, mobile, print styling and offline checks")
 
 
 if __name__ == "__main__":

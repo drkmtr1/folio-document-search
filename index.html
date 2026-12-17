@@ -969,6 +969,78 @@
       #recovery button span {
         min-width: 0;
       }
+      #notebook label {
+        display: block;
+        color: var(--quiet);
+        font-size: 14px;
+        margin-top: 14px;
+      }
+      #notebook input,
+      #notebook textarea {
+        display: block;
+        width: 100%;
+        border: 1px solid #d2ccd8;
+        border-radius: 8px;
+        background: white;
+        padding: 9px 12px;
+        color: var(--ink);
+        font: 16px/1.4 var(--sans);
+        margin-top: 6px;
+        resize: vertical;
+      }
+      #notebook input {
+        font: 22px var(--serif);
+      }
+      #notebook #downloadBook {
+        margin: 0;
+        background: transparent;
+        color: var(--iris);
+        padding: 11px 4px;
+        font-size: 15px;
+      }
+      #notebook #downloadBook svg {
+        width: 18px;
+      }
+      #bookActions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        position: sticky;
+        bottom: -28px;
+        background: var(--paper);
+        padding-block: 12px;
+        border-top: 1px solid var(--rule);
+      }
+      #notebook .small {
+        overflow-wrap: anywhere;
+      }
+      #clippings article {
+        border-bottom: 0;
+        border-top: 1px solid var(--rule);
+      }
+      #details {
+        margin: 12px 0 22px;
+      }
+      #exportBrief svg {
+        width: 18px;
+      }
+      @media (max-width: 520px) {
+        #bookActions {
+          bottom: -20px;
+        }
+        #bookActions button {
+          font-size: 14px;
+          padding: 10px;
+        }
+        #notebook #downloadBook {
+          font-size: 14px;
+        }
+        #notebook .row {
+          align-items: flex-start;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1086,8 +1158,20 @@
         ><button id="closeBook" class="icon" aria-label="Close notebook"><i data-icon="x"></i></button
       ></div>
       <p id="instructions"></p>
+      <label id="details"
+        >Brief title<input
+          id="briefTitle"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          maxlength="140"
+          placeholder="Research brief"
+      /></label>
       <div id="clippings"></div>
-      <button class="solid" id="downloadBook"><i data-icon="download"></i>Export notebook</button>
+      <div id="bookActions">
+        <button id="downloadBook"><i data-icon="download"></i>Plain text</button>
+        <button class="solid" id="exportBrief"><i data-icon="download"></i>Download HTML brief</button>
+      </div>
     </dialog>
     <script>
       "use strict";
@@ -1799,18 +1883,21 @@ Include speaker travel in the event budget. The events coordinator handles speak
         ].join("\n");
         download(file, "folio-notes.txt");
       };
-      function download(file, name) {
+      function download(file, name, type = "text/plain;charset=utf-8") {
         const a = element("a");
-        a.href = URL.createObjectURL(new Blob([file], { type: "text/plain;charset=utf-8" }));
+        a.href = URL.createObjectURL(new Blob([file], { type }));
         a.download = name;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       }
       // A notebook entry keeps a reference to the exact part plus its
       // originating query. Document removal purges associated clippings.
-      const notebook = new Map();
+      const notebook = new Map(),
+        annotations = new Map();
       function updateNotebook() {
         for (const p of notebook.keys()) if (!docs.includes(p.doc)) notebook.delete(p);
+        for (const p of annotations.keys()) if (!notebook.has(p)) annotations.delete(p);
+        if (!notebook.size) $("briefTitle").value = "";
         $("bookCount").textContent = notebook.size;
         $("clip").hidden = !selectedPassage;
         const saved = notebook.has(selectedPassage);
@@ -1828,10 +1915,11 @@ Include speaker travel in the event budget. The events coordinator handles speak
       };
       function renderBook() {
         $("instructions").textContent = notebook.size
-          ? "Select a citation to reopen its source. Saved passages from all collections stay here until you remove them or reload."
+          ? "Select a citation to reopen it. Download a brief to keep your notes before reloading. Open the HTML file in a browser to print or save as PDF."
           : "Use Save in the source reader to collect passages from different searches. Export your notebook before reloading.";
         $("clippings").replaceChildren();
-        $("downloadBook").disabled = !notebook.size;
+        $("details").hidden = !notebook.size;
+        $("exportBrief").disabled = $("downloadBook").disabled = !notebook.size;
         for (const [p, q] of notebook) {
           const card = element("article");
           const row = element("div", "", "row"),
@@ -1856,6 +1944,17 @@ Include speaker travel in the event budget. The events coordinator handles speak
             element("p", p.text),
             element("span", (p.doc.size ? "Imported" : "Sample") + " · " + q, "small"),
           );
+          const label = element("label", "Your note (optional)"),
+            note = element("textarea");
+          note.rows = 2;
+          note.placeholder = "What should a reader take away?";
+          note.maxLength = 1000;
+          note.spellcheck = false;
+          note.autocomplete = "off";
+          note.value = annotations.get(p) || "";
+          note.oninput = () => annotations.set(p, note.value);
+          label.append(note);
+          card.append(label);
           $("clippings").append(card);
         }
       }
@@ -1871,14 +1970,108 @@ Include speaker travel in the event budget. The events coordinator handles speak
         $("collection").replaceChildren();
       };
       $("closeBook").onclick = () => $("notebook").close();
+      function titleOfBrief() {
+        return $("briefTitle").value.trim() || "Research brief";
+      }
+      function makeBrief() {
+        // Build the file with DOM nodes. All queries, notes, filenames and
+        // excerpts remain text, including tags or embedded script fragments.
+        const title = titleOfBrief(),
+          brief = document.implementation.createHTMLDocument("");
+        brief.documentElement.lang = "en";
+        const charset = element("meta"),
+          view = element("meta"),
+          csp = element("meta");
+        charset.setAttribute("charset", "utf-8");
+        view.name = "viewport";
+        view.content = "width=device-width, initial-scale=1";
+        csp.httpEquiv = "Content-Security-Policy";
+        csp.content = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+        const style = element(
+          "style",
+          `
+          *{box-sizing:border-box}
+          :root{--ink:#25202a;--accent:#6336ac;--soft:#685e75;--rule:#ddd6e7;--serif:Georgia,'Times New Roman',serif}
+          body{margin:auto;max-width:970px;padding:54px 6%;background:#fffefa;color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif;overflow-wrap:anywhere}
+          header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:4px solid var(--accent);padding-top:14px}
+          header strong{font:600 30px var(--serif);letter-spacing:-1.5px;color:var(--accent)}
+          .meta{font:600 12px/1.4 Arial,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--soft)}
+          h1,h2,p,blockquote{margin:0}
+          h1{font:normal clamp(40px,5vw,60px)/1.08 var(--serif);letter-spacing:-.04em;margin:38px 0 16px}
+          .summary{font-size:15px;color:var(--soft);margin-bottom:32px}
+          article{display:grid;grid-template-columns:25% minmax(0,1fr);gap:5%;border-top:1px solid var(--rule);padding:30px 0;break-inside:avoid}
+          h2{font:normal 22px/1.2 var(--serif);letter-spacing:-.02em;margin:8px 0}
+          aside .meta{color:var(--accent)}
+          small{color:var(--soft)}
+          blockquote{font:normal 24px/1.38 var(--serif);letter-spacing:-.01em;white-space:pre-wrap;padding-left:18px;border-left:3px solid var(--accent);margin:13px 0 0}
+          .query{font-size:14px;color:var(--soft)}
+          .note{padding:14px 16px;margin-top:16px;border-radius:6px;background:#f3eff9}
+          .note p{white-space:pre-wrap;margin-top:6px}
+          footer{font-size:13px;border-top:1px solid var(--rule);padding-top:18px;color:var(--soft)}
+          @media screen and (max-width:660px){body{padding:24px 6%}article{display:block;padding:24px 0}aside{margin-bottom:16px}h1{margin-top:22px}blockquote{font-size:21px}.meta{font-size:11px}}
+          @page{margin:17mm}
+          @media print{body{background:white;max-width:none;padding:0;font-size:10pt}h1{font-size:30pt;margin:16pt 0 8pt}h2{font-size:14pt}header strong{font-size:18pt}.summary{font-size:10pt;margin-bottom:12pt}.query,footer{font-size:9pt}.meta{font-size:8pt}blockquote{font-size:14pt;margin-top:8pt}.note{background:none;border:1px solid var(--rule);padding:8pt;margin-top:10pt}article{padding:15pt 0}header,h1,.summary{break-after:avoid}blockquote,p{orphans:3;widows:3}}
+        `,
+        );
+        brief.head.replaceChildren(charset, csp, view, element("title", title), style);
+        const header = element("header");
+        header.append(element("strong", "Folio"), element("span", "Research brief", "meta"));
+        const sources = new Set([...notebook.keys()].map((p) => p.doc)),
+          samples = [...sources].filter((d) => !d.size).length;
+        const scope =
+          samples === sources.size
+            ? "Synthetic samples"
+            : samples
+              ? "Includes synthetic samples"
+              : "Imported documents";
+        const summary =
+          notebook.size +
+          (notebook.size === 1 ? " passage" : " passages") +
+          " · " +
+          sources.size +
+          (sources.size === 1 ? " source" : " sources") +
+          " · " +
+          scope;
+        brief.body.append(header, element("h1", title), element("p", summary, "summary"));
+        let index = 0;
+        for (const [p, q] of notebook) {
+          const card = element("article"),
+            source = element("aside"),
+            content = element("section");
+          const sourceType = p.doc.size ? "Imported file" : "Synthetic sample";
+          source.append(
+            element("div", "Citation " + String(++index).padStart(2, "0"), "meta"),
+            element("h2", p.doc.title),
+            element("small", "Line " + p.line + " · " + sourceType),
+          );
+          content.append(element("p", "Search — " + q, "query"), element("blockquote", p.text));
+          const note = annotations.get(p)?.trim();
+          if (note) {
+            const annotation = element("div", "", "note");
+            annotation.append(element("div", "Researcher's note", "meta"), element("p", note));
+            content.append(annotation);
+          }
+          card.append(source, content);
+          brief.body.append(card);
+        }
+        brief.body.append(
+          element(
+            "footer",
+            "Line numbers refer to the original documents. Check surrounding passages for conditions and exceptions. Notes are separate from source excerpts.",
+          ),
+        );
+        return "<!doctype html>\n" + brief.documentElement.outerHTML;
+      }
+      $("exportBrief").onclick = () => download(makeBrief(), "folio-brief.html", "text/html;charset=utf-8");
       $("downloadBook").onclick = () => {
         const file = [
-          "Folio | Evidence notebook",
+          "Folio | " + titleOfBrief(),
           "",
           ...Array.from(notebook, ([p, q], i) => [
             i + 1 + ". " + reference(p) + " (" + (p.doc.size ? "Imported" : "Sample") + ")",
             "Search — " + q,
             p.text,
+            ...(annotations.get(p)?.trim() ? ["Researcher's note — " + annotations.get(p).trim()] : []),
             "",
           ]).flat(),
         ].join("\n");
